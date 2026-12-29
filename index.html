@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TableTop Ref</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #273549;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 16px;
+    }
+    .app {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.5rem;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 2px;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 6px;
+      font-size: 0.95rem;
+    }
+    select, input, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 1rem;
+      margin-bottom: 12px;
+    }
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    button {
+      background: var(--accent);
+      color: #082f49;
+      font-weight: 700;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      font-weight: 600;
+    }
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .chip {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .ruling {
+      background: var(--card-2);
+      border-left: 4px solid var(--accent-2);
+      border-radius: 8px;
+      padding: 14px;
+      margin-top: 10px;
+    }
+    .ruling-title {
+      font-weight: 700;
+      color: var(--accent-2);
+      margin-bottom: 6px;
+    }
+    .note {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 8px;
+    }
+    .house-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+      font-size: 0.95rem;
+    }
+    .house-item input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>TableTop Ref</h1>
+        <div class="subtitle">Pre-loaded board game rules helper</div>
+      </div>
+    </header>
+
+    <div class="panel">
+      <label for="gameSelect">Choose a game</label>
+      <select id="gameSelect">
+        <option value="uno">UNO</option>
+        <option value="monopoly">Monopoly</option>
+        <option value="catan">Catan</option>
+        <option value="chess">Chess</option>
+      </select>
+
+      <label>Quick sample questions</label>
+      <div id="sampleChips" class="chips"></div>
+
+      <label for="questionInput">Ask a rules question</label>
+      <textarea id="questionInput" placeholder="Example: Can I stack a Draw Two on another Draw Two?"></textarea>
+
+      <div class="row">
+        <button id="askBtn" type="button">Get Ruling</button>
+        <button id="toggleDisputeBtn" class="secondary" type="button">Dispute Mode: Off</button>
+      </div>
+
+      <div id="disputeBox" style="display: none; margin-top: 12px;">
+        <label for="playerA">Player A says</label>
+        <input id="playerA" type="text" placeholder="What Player A thinks the rule is..." />
+        <label for="playerB">Player B says</label>
+        <input id="playerB" type="text" placeholder="What Player B thinks the rule is..." />
+      </div>
+
+      <div id="output"></div>
+    </div>
+
+    <div class="panel">
+      <label>Table House Rules (toggle what your group uses)</label>
+      <div id="houseRulesList"></div>
+    </div>
+  </div>
+
+  <script>
+    const RULES = {
+      uno: {
+        name: "UNO",
+        samples: [
+          "Can you stack a Draw Two on a Draw Two?",
+          "What happens if you play Wild Draw Four?",
+          "What if you forget to say UNO?"
+        ],
+        entries: [
+          {
+            keywords: ["stack", "draw two", "+2", "draw four", "+4"],
+            answer: "Under official UNO rules, you cannot stack Draw cards onto another Draw card. The next player must draw the cards and lose their turn—unless your group uses a house rule for stacking."
+          },
+          {
+            keywords: ["wild draw four", "draw 4", "+4", "challenge"],
+            answer: "When you play a Wild Draw Four, you choose the next color and the next player draws 4 cards and skips their turn. (Official rules also have a challenge rule if a player suspects you played it illegally.)"
+          },
+          {
+            keywords: ["uno", "say uno", "forget", "caught"],
+            answer: "If you don't say 'UNO' before the next player draws or plays a card and someone catches you, you draw 2 penalty cards."
+          }
+        ],
+        fallback: "Official UNO rules keep turns moving clockwise unless a Reverse card flips direction, and you must match color, number, or symbol (or play a Wild)."
+      },
+      monopoly: {
+        name: "Monopoly",
+        samples: [
+          "Do you collect money on Free Parking?",
+          "Can you collect rent while in Jail?",
+          "What happens if nobody buys a property?"
+        ],
+        entries: [
+          {
+            keywords: ["free parking", "tax", "center"],
+            answer: "In official Monopoly rules, Free Parking is just a free space—no money is collected from taxes or fines in the middle of the board."
+          },
+          {
+            keywords: ["jail", "rent", "collect"],
+            answer: "Yes. While in Jail, you can still collect rent on properties you own as long as they are not mortgaged."
+          },
+          {
+            keywords: ["auction", "nobody buys", "unbought", "pass"],
+            answer: "Under official rules, if a player lands on an unowned property and chooses not to buy it, the banker immediately puts it up for auction to any player."
+          }
+        ],
+        fallback: "Official Monopoly rules require passing GO to collect $200, and building houses evenly across all properties in a full color set."
+      },
+      catan: {
+        name: "Catan",
+        samples: [
+          "Can you trade on another player's turn?",
+          "What happens when a 7 is rolled?",
+          "Can you build if you have 5 or more cards?"
+        ],
+        entries: [
+          {
+            keywords: ["trade", "other player", "turn"],
+            answer: "On your turn, you can trade with other players or maritime/port trade. On another player's turn, you can only trade with the active player if they want to trade with you."
+          },
+          {
+            keywords: ["seven", "7", "robber", "discard", "half"],
+            answer: "When a 7 is rolled, any player with more than 7 cards must discard half (rounded down). Then the roller moves the robber and may steal 1 resource card from a player with a settlement or city next to that hex."
+          },
+          {
+            keywords: ["build", "road", "settlement", "city"],
+            answer: "You can build roads, settlements, cities, and buy development cards during your Build phase on your own turn, as long as you have the required resources and follow placement rules."
+          }
+        ],
+        fallback: "In Catan, dice rolls produce resources for all players with settlements or cities touching matching number tokens, unless the robber is blocking that hex."
+      },
+      chess: {
+        name: "Chess",
+        samples: [
+          "Can I castle out of check or through check?",
+          "What is stalemate?",
+          "Can a pawn capture en passant?"
+        ],
+        entries: [
+          {
+            keywords: ["castle", "castling", "check"],
+            answer: "You cannot castle while in check, move your king through a square attacked by an enemy piece, or land on a square under attack."
+          },
+          {
+            keywords: ["stalemate", "draw", "no legal moves"],
+            answer: "Stalemate happens when the player whose turn it is has no legal moves and their king is NOT in check. The game ends immediately in a draw."
+          },
+          {
+            keywords: ["en passant", "pawn", "two squares"],
+            answer: "En passant is a special pawn capture that can only be made immediately on the very next turn after an enemy pawn moves two squares forward from its starting spot next to your pawn."
+          }
+        ],
+        fallback: "In chess, you cannot make a move that leaves your own king in check, and you must get out of check on your turn if you are in it."
+      }
+    };
+
+    const HOUSE_RULES = [
+      { id: "uno-stack", label: "UNO: Allow stacking +2 on +2" },
+      { id: "monopoly-fp", label: "Monopoly: Cash goes to Free Parking" },
+      { id: "catan-friendly-robber", label: "Catan: Friendly robber (no stealing until someone has 2+ points)" }
+    ];
+
+    const gameSelect = document.getElementById("gameSelect");
+    const sampleChips = document.getElementById("sampleChips");
+    const questionInput = document.getElementById("questionInput");
+    const askBtn = document.getElementById("askBtn");
+    const toggleDisputeBtn = document.getElementById("toggleDisputeBtn");
+    const disputeBox = document.getElementById("disputeBox");
+    const playerA = document.getElementById("playerA");
+    const playerB = document.getElementById("playerB");
+    const output = document.getElementById("output");
+    const houseRulesList = document.getElementById("houseRulesList");
+
+    let disputeMode = false;
+
+    function renderSamples() {
+      const game = RULES[gameSelect.value];
+      sampleChips.innerHTML = "";
+      game.samples.forEach((q) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "chip";
+        btn.textContent = q;
+        btn.onclick = () => {
+          questionInput.value = q;
+          giveRuling();
+        };
+        sampleChips.appendChild(btn);
+      });
+    }
+
+    function renderHouseRules() {
+      houseRulesList.innerHTML = "";
+      HOUSE_RULES.forEach((hr) => {
+        const wrap = document.createElement("label");
+        wrap.className = "house-item";
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.id = hr.id;
+        const span = document.createElement("span");
+        span.textContent = hr.label;
+        wrap.appendChild(cb);
+        wrap.appendChild(span);
+        houseRulesList.appendChild(wrap);
+      });
+    }
+
+    function giveRuling() {
+      const gameKey = gameSelect.value;
+      const game = RULES[gameKey];
+      const q = questionInput.value.trim().toLowerCase();
+      if (!q) {
+        output.innerHTML = `<div class="ruling"><div class="ruling-title">Type a question first</div><div>Pick a sample question or type what's happening in your game.</div></div>`;
+        return;
+      }
+
+      const match = game.entries.find((entry) =>
+        entry.keywords.some((kw) => q.includes(kw))
+      );
+
+      let text = match ? match.answer : game.fallback;
+
+      // Check active house rules
+      const activeHouse = HOUSE_RULES.filter((hr) => document.getElementById(hr.id)?.checked);
+      if (gameKey === "uno" && document.getElementById("uno-stack")?.checked && (q.includes("stack") || q.includes("draw two") || q.includes("+2"))) {
+        text = "House Rule Active: Your group allows stacking Draw Two cards! The next player in line either adds another Draw Two to pass the growing stack along or draws the total cards and ends their turn.";
+      }
+      if (gameKey === "monopoly" && document.getElementById("monopoly-fp")?.checked && q.includes("free parking")) {
+        text = "House Rule Active: Your group puts tax/fine money on Free Parking for the player who lands there to collect.";
+      }
+      if (gameKey === "catan" && document.getElementById("catan-friendly-robber")?.checked && (q.includes("7") || q.includes("seven") || q.includes("robber"))) {
+        text += " (House Rule note: Friendly robber is checked—agree as a group on when stealing starts.)";
+      }
+
+      let disputeHtml = "";
+      if (disputeMode) {
+        const aText = playerA.value.trim() || "No statement entered";
+        const bText = playerB.value.trim() || "No statement entered";
+        disputeHtml = `<div class="note"><strong>Dispute check:</strong> Player A said "${aText}" vs. Player B said "${bText}". Always check the box rulebook if your group hasn't agreed on a house rule.</div>`;
+      }
+
+      const houseSummary = activeHouse.length
+        ? `<div class="note">Active house rules: ${activeHouse.map((h) => h.label).join(" • ")}</div>`
+        : "";
+
+      output.innerHTML = `
+        <div class="ruling">
+          <div class="ruling-title">${game.name} Referee Ruling</div>
+          <div>${text}</div>
+          ${disputeHtml}
+          ${houseSummary}
+          <div class="note">Tip: Always double-check your game box rules for special editions or edge cases.</div>
+        </div>
+      `;
+    }
+
+    toggleDisputeBtn.addEventListener("click", () => {
+      disputeMode = !disputeMode;
+      disputeBox.style.display = disputeMode ? "block" : "none";
+      toggleDisputeBtn.textContent = disputeMode ? "Dispute Mode: On" : "Dispute Mode: Off";
+    });
+
+    gameSelect.addEventListener("change", () => {
+      renderSamples();
+      output.innerHTML = "";
+    });
+
+    askBtn.addEventListener("click", giveRuling);
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    renderSamples();
+    renderHouseRules();
+  </script>
+</body>
+</html>
